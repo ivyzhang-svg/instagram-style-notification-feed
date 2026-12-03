@@ -125,7 +125,7 @@ function LikesCard({ group, fresh, inspect, onOpen }: { group: Group; fresh: boo
       <button type="button" onClick={onOpen} className="block w-full text-left transition-transform duration-150 active:scale-[0.99]">
         <span className="relative block h-[184px] overflow-hidden rounded-[16px] bg-backdrop">
           {target.image && <FadeImage src={target.image} alt="" className="h-full w-full object-cover" />}
-          <span className="glass-panel absolute bottom-3 left-3 flex items-center gap-2 rounded-full py-[3px] pl-[3px] pr-2.5">
+          <span className={`glass-panel absolute bottom-3 left-3 flex items-center gap-2 rounded-full py-[3px] pl-[3px] ${rest > 0 ? "pr-2.5" : "pr-[3px]"}`}>
             <span className="flex">
               {faces.map((f, i) => (
                 <Avatar key={f.id} name={f.name} image={f.image} size={28} ringColor="var(--color-panel)" className={i > 0 ? "-ml-2" : ""} />
