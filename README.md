@@ -19,6 +19,8 @@ Every visitor gets their own demo account. Use the **Demo** controls to have dem
 
 An inbox needs something to notify about, so around it is a small but complete photo-sharing app, and every part of it runs on Stream Feeds too: a home timeline, posting, likes, comments with threaded replies, saves, follows and a profile. See [The rest of the app](#the-rest-of-the-app).
 
+**Building a TikTok-style video feed instead?** The companion repo shows how to build a For You feed ranked by watch time, completions and rewatches with Stream Feeds. See **[tiktok-style-for-you-feed](https://github.com/ivyzhang-svg/tiktok-style-for-you-feed)**.
+
 **Built with** [Stream Feeds](https://getstream.io/activity-feeds/) ([`@stream-io/feeds-react-sdk`](https://www.npmjs.com/package/@stream-io/feeds-react-sdk) in the browser, [`@stream-io/node-sdk`](https://www.npmjs.com/package/@stream-io/node-sdk) on the server), Next.js 16 (App Router), Tailwind CSS and Motion.
 
 > **Why this exists.** I built this app, from the design and code to deploying it, by pairing with an AI coding agent and leaning on Stream Feeds for everything hard: grouping, read and seen state, and live updates. If I can ship an Instagram-style notification inbox this way, you can too.
