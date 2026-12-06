@@ -6,7 +6,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { getStreamClient } from "./stream-server";
-import { seedAudience } from "./crowd";
+import { ensureCrowd, seedAudience } from "./crowd";
 import { seedFriendComments, seedHistory } from "./history";
 import { DEMO_PERSONA, DEMO_POSTS, FAKE_USERS, FRIEND_HANDLES, FRIEND_POSTS, attachmentFor, castId } from "./demo-data";
 
@@ -72,6 +72,7 @@ export async function ensureDemoUser(userId: string, isNew: boolean): Promise<De
   await Promise.all([
     client.upsertUsers([{ id: user.id, name: user.name, image: user.image, custom: { display_name: user.displayName } }]),
     ensureCast(),
+    ensureCrowd(), // the seeded likes below come from the crowd
   ]);
   if (!isNew) return user;
 
