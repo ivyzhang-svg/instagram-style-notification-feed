@@ -8,6 +8,10 @@ import "server-only";
 // - Demo friends (the cast) like, comment and follow *with* notifications.
 // - The crowd (see crowd.ts) adds quiet likes, so like counts look real.
 // - The newest photo is left alone so "Demo → Get 5 likes" has room to work.
+//
+// All of it is set dressing. When Stream says "too many requests" for longer
+// than the retry waits (lib/stream-server.ts), that like, comment or follow is
+// skipped instead of failing the visitor's whole setup.
 import { getStreamClient } from "./stream-server";
 import { CROWD_PREFIX, CROWD_SIZE } from "./crowd";
 import { FAKE_COMMENTS, FAKE_USERS, THREADS, pickRandom, shuffle } from "./demo-data";
@@ -36,7 +40,8 @@ async function maybeThread(comment: { id: string; text: string; by: string }, ow
   const friend = pickRandom(FAKE_USERS.filter((u) => u.id !== comment.by && u.id !== ownerId)).id;
   for (const line of script) {
     const user_id = line.who === "owner" ? ownerId : line.who === "them" ? comment.by : friend;
-    await client.feeds.addComment({ parent_id: comment.id, comment: line.text, user_id });
+    const ok = await client.feeds.addComment({ parent_id: comment.id, comment: line.text, user_id }).catch(() => undefined);
+    if (!ok) return; // Stream is busy: leave the thread short.
   }
 }
 
@@ -52,12 +57,11 @@ export async function seedFriendComments(posts: { id: string; author: string }[]
       const commenters = shuffle(FAKE_USERS.filter((u) => u.id !== post.author)).slice(0, rand(3, 9));
       const lines = shuffle(FAKE_COMMENTS);
       for (const [n, u] of commenters.entries()) {
-        const { comment } = await client.feeds.addComment({
-          object_id: post.id,
-          object_type: "activity",
-          comment: lines[n],
-          user_id: u.id,
-        });
+        const added = await client.feeds
+          .addComment({ object_id: post.id, object_type: "activity", comment: lines[n], user_id: u.id })
+          .catch(() => undefined);
+        if (!added) continue; // Stream is busy: one comment fewer.
+        const { comment } = added;
         await likeComment(comment.id);
         await maybeThread({ id: comment.id, text: lines[n], by: u.id }, post.author);
       }
@@ -83,7 +87,7 @@ export async function seedHistory(userId: string, postIds: string[]) {
       events.push({
         post,
         run: () =>
-          client.feeds.addActivityReaction({ activity_id: post, type: "like", user_id: u.id, create_notification_activity: true }),
+          client.feeds.addActivityReaction({ activity_id: post, type: "like", user_id: u.id, create_notification_activity: true }).catch(() => {}),
       });
     }
   }
@@ -94,13 +98,11 @@ export async function seedHistory(userId: string, postIds: string[]) {
       events.push({
         post,
         run: async () => {
-          const { comment } = await client.feeds.addComment({
-            object_id: post,
-            object_type: "activity",
-            comment: lines[n],
-            user_id: u.id,
-            create_notification_activity: true,
-          });
+          const added = await client.feeds
+            .addComment({ object_id: post, object_type: "activity", comment: lines[n], user_id: u.id, create_notification_activity: true })
+            .catch(() => undefined);
+          if (!added) return;
+          const { comment } = added;
           await likeComment(comment.id);
           // You answered some of these already.
           await maybeThread({ id: comment.id, text: lines[n], by: u.id }, userId);
@@ -116,7 +118,7 @@ export async function seedHistory(userId: string, postIds: string[]) {
           target: `user:${userId}`,
           activity_copy_limit: 0,
           create_notification_activity: true,
-        }),
+        }).catch(() => {}),
     });
   }
 
@@ -134,7 +136,7 @@ export async function seedHistory(userId: string, postIds: string[]) {
     // Quiet likes from the crowd (no notifications), so like counts look real.
     ...postIds.map(async (post) => {
       const likers = shuffle(Array.from({ length: CROWD_SIZE }, (_, i) => i)).slice(0, rand(3, 9));
-      for (const i of likers) await client.feeds.addActivityReaction({ activity_id: post, type: "like", user_id: crowdId(i) });
+      for (const i of likers) await client.feeds.addActivityReaction({ activity_id: post, type: "like", user_id: crowdId(i) }).catch(() => {});
     }),
   ]);
 
@@ -147,5 +149,5 @@ export async function seedHistory(userId: string, postIds: string[]) {
     user_id: userId,
     mark_all_read: true,
     mark_all_seen: true,
-  });
+  }).catch(() => {}); // worst case, the history shows as new
 }
