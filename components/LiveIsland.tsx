@@ -6,8 +6,8 @@
 //
 // It watches the same notification feed the inbox does. Stream pushes each
 // new notification over WebSocket (`watch: true` in DemoApp), so the banner
-// opens the moment one lands, on every tab. On Activity it plays over the
-// inbox's own arrival rows, and tapping it just puts it away.
+// opens the moment one lands. It stays quiet while Activity is open, since
+// the inbox shows the arrival itself.
 //
 // It only opens for what you sent with the Demo button. A new visitor's
 // starter history is written moments before the page connects, and Stream
@@ -112,7 +112,9 @@ export function LiveIsland({ feed }: { feed: Feed }) {
       });
     }
     ids.forEach((id) => seen.add(id));
-    if (arrived.length === 0) return;
+    // On Activity the inbox shows arrivals itself; drop anything still waiting.
+    if (view === "activity") queue.current = [];
+    if (arrived.length === 0 || view === "activity") return;
 
     for (const b of arrived) {
       const now = showing.current;
@@ -124,7 +126,7 @@ export function LiveIsland({ feed }: { feed: Feed }) {
       else show(b);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- show only touches refs and setBanner
-  }, [groups, is_loading]);
+  }, [groups, is_loading, view]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -133,18 +135,18 @@ export function LiveIsland({ feed }: { feed: Feed }) {
   const open = { width: framed ? 364 : Math.min(380, width - 16), height: 72, borderRadius: 30 };
   return (
     <AnimatePresence>
-      {banner && (
+      {/* Opening Activity answers the banner. */}
+      {banner && view !== "activity" && (
         <motion.button
           key={banner.key}
           type="button"
-          // Tapping answers the banner (and any waiting behind it): it folds
-          // away, and from another tab Activity opens.
+          // Tapping answers the banner (and any waiting behind it): Activity opens.
           onClick={() => {
             queue.current = [];
             next();
-            if (view !== "activity") setView("activity");
+            setView("activity");
           }}
-          aria-label={`${banner.name}${banner.count > 1 ? ` and ${banner.count - 1} ${banner.count === 2 ? "other" : "others"}` : ""} ${banner.action}${view === "activity" ? "" : ". Open Activity"}`}
+          aria-label={`${banner.name}${banner.count > 1 ? ` and ${banner.count - 1} ${banner.count === 2 ? "other" : "others"}` : ""} ${banner.action}${/[.!?]$/.test(banner.action) ? "" : "."} Open Activity`}
           // The phone frame draws the island at the same place and size, so
           // opening from it and closing back into it is seamless.
           initial={reduce ? { ...open, opacity: 0 } : { ...closed, opacity: framed ? 1 : 0 }}
