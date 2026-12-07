@@ -177,6 +177,22 @@ export function TryItButton({ current, onSee }: { current?: DemoView | string; o
     return () => clearTimeout(t);
   }, []);
 
+  // It sits over the list and where toasts appear, so it goes away on the
+  // first tap, when a toast shows, or after a few seconds. It comes back next
+  // visit until the Demo button is used.
+  useEffect(() => {
+    if (!showHint) return;
+    const hide = () => setShowHint(false);
+    const t = setTimeout(hide, 8000);
+    window.addEventListener("overlay", hide);
+    window.addEventListener("pointerdown", hide);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("overlay", hide);
+      window.removeEventListener("pointerdown", hide);
+    };
+  }, [showHint]);
+
   function dismissHint() {
     setShowHint(false);
     try {
@@ -205,18 +221,15 @@ export function TryItButton({ current, onSee }: { current?: DemoView | string; o
     <div ref={root} className="pointer-events-auto relative">
       <AnimatePresence>
         {showHint && !open && (
-          <motion.button
-            type="button"
-            onClick={() => {
-              dismissHint();
-              setOpen(true);
-            }}
+          // A label, not a button: taps go through it to what's underneath.
+          <motion.div
+            role="note"
             initial={{ opacity: 0, y: 6, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ type: "spring", stiffness: 420, damping: 30 }}
             style={{ transformOrigin: "bottom right" }}
-            className="glass glass-panel absolute bottom-[52px] right-0 w-[208px] rounded-[20px] px-4 py-3 text-left"
+            className="glass glass-panel pointer-events-none absolute bottom-[52px] right-0 w-[208px] rounded-[20px] px-4 py-3 text-left"
           >
             <span className="block text-[14px] font-medium leading-5">Demo controls</span>
             <span className="mt-0.5 block text-[12px] leading-4 text-ink/65">
@@ -224,7 +237,7 @@ export function TryItButton({ current, onSee }: { current?: DemoView | string; o
             </span>
             {/* small tail pointing at the button */}
             <span aria-hidden className="absolute -bottom-1.5 right-8 h-3 w-3 rotate-45 bg-panel" />
-          </motion.button>
+          </motion.div>
         )}
       </AnimatePresence>
 
@@ -238,7 +251,8 @@ export function TryItButton({ current, onSee }: { current?: DemoView | string; o
             exit={{ opacity: 0, scale: 0.94, y: 6 }}
             transition={{ type: "spring", stiffness: 460, damping: 32 }}
             style={{ transformOrigin: "bottom right" }}
-            className="glass glass-panel absolute bottom-[52px] right-0 w-[284px] rounded-[26px] p-2"
+            // On short phones the card scrolls instead of running off the top.
+            className="glass glass-panel no-scrollbar absolute bottom-[52px] right-0 max-h-[calc(100dvh-200px)] w-[284px] overflow-y-auto overscroll-contain rounded-[26px] p-2"
           >
             <div className="px-3 pb-2 pt-2.5">
               <p className="flex items-center gap-2 text-[15px] font-medium leading-5">
