@@ -6,6 +6,7 @@
 //  3. open two feeds and keep them live over WebSocket (`watch: true`):
 //       user:<id>          the visitor's posts
 //       notification:<id>  Stream's built-in aggregated notification feed
+import { LiveIsland } from "./LiveIsland";
 import { StatusBar } from "./StatusBar";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
@@ -152,6 +153,7 @@ function ConnectedDemo({ session }: { session: Session }) {
         </AnimatePresence>
       </main>
       <Toaster />
+      <LiveIsland feed={feeds.notifications} />
       <TabBar view={view} onChange={setView} notifications={feeds.notifications} user={session.user} />
       </DemoProvider>
     </StreamFeeds>

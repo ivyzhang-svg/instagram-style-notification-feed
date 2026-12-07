@@ -36,15 +36,15 @@ export function TabBar({
 }) {
   const { unseen = 0 } = useNotificationStatus(notifications) ?? {};
   const tucked = useScrollingDown(view);
-  const { wide } = useDemo();
+  const { framed } = useDemo();
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[440px] px-4 pb-[max(20px,env(safe-area-inset-bottom))]">
       {/* The Demo button floats above the right end, so the tab bar itself stays centered. */}
       {/* It slides away while you scroll down (so it never sits on the last
           post) and comes back as soon as you scroll up. */}
-      {/* On wide screens the demo controls sit beside the phone instead. */}
-      {!wide && (
+      {/* Whenever the phone frame shows, the demo controls sit beside it instead. */}
+      {!framed && (
       <motion.div
         className="absolute bottom-full right-4 mb-2.5"
         animate={tucked ? { x: 140, opacity: 0 } : { x: 0, opacity: 1 }}

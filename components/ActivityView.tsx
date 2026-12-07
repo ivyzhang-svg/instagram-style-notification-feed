@@ -21,6 +21,7 @@ import {
 import { RiCheckDoubleLine, RiCheckLine, RiCodeSSlashLine, RiMore2Line, RiSettings3Line } from "@remixicon/react";
 import { kindOf } from "@/lib/notification-text";
 import { timeAgo } from "@/lib/ui";
+import { Avatar } from "./Avatar";
 import { PostPage } from "./PostPage";
 import { PullToRefresh } from "./PullToRefresh";
 import { NotificationSettings } from "./NotificationSettings";
@@ -79,7 +80,6 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
   // forward), and the summary stays live, so arrivals while it's open count too.
   const [since, setSince] = useState<Date | null>(null);
   if (since === null && last_seen_at) setSince(new Date(last_seen_at));
-  const digest = since ? summarize(groups, since) : null;
 
   // While the inbox is open, anything unseen (including notifications that
   // arrive while it's open) is marked as seen.
@@ -94,11 +94,59 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
   if (known === null && !is_loading) setKnown(new Set(groups.map((g) => g.group)));
   const isFresh = (g: AggregatedActivityResponse) => !g.is_read && !!known && !known.has(g.group);
 
+  // Watch Stream group them: a like that arrives while you're here first shows
+  // as its own row, then folds into its card a moment later, and the card's
+  // faces and count catch up. Until it folds, the card is drawn without it.
+  const [seenLikes, setSeenLikes] = useState<Set<string> | null>(null);
+  const [openedAt] = useState(() => Date.now());
+  const [arrivals, setArrivals] = useState<Arrival[]>([]);
+  const likeIds = groups.filter((g) => kindOf(g) === "reaction").flatMap((g) => g.activities.map((a) => a.id));
+  if (seenLikes === null && !is_loading) setSeenLikes(new Set(likeIds));
+  else if (seenLikes && likeIds.some((id) => !seenLikes.has(id))) {
+    const now = Date.now();
+    let foldAt = Math.max(now + 1100, ...arrivals.map((a) => a.foldAt + 420));
+    const next: Arrival[] = [];
+    // A page of history or the demo's starter likes land many at once; people
+    // tapping like land one or two at a time. Only those get the show.
+    const live = likeIds.filter((id) => !seenLikes.has(id)).length <= 6;
+    for (const g of live ? groups : []) {
+      if (kindOf(g) !== "reaction") continue;
+      // Oldest first, so they land in the order people tapped.
+      for (const a of [...g.activities].reverse()) {
+        if (seenLikes.has(a.id) || new Date(a.created_at).getTime() < openedAt - 2000) continue;
+        // Stream can deliver a few at once; they still drop in one by one.
+        const showAt = now + next.length * 260;
+        next.push({ id: a.id, group: g.group, name: a.user.name ?? a.user.id, image: a.user.image, showAt, foldAt: foldAt + (showAt - now) });
+        foldAt += 420;
+      }
+    }
+    setSeenLikes(new Set([...seenLikes, ...likeIds]));
+    setArrivals([...arrivals, ...next]);
+  }
+  // Show each one, then fold it in, when its moment comes. A row only takes
+  // up space once it shows, so the staggered ones never leave a gap.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (arrivals.length === 0) return;
+    const now = Date.now();
+    const due = Math.min(...arrivals.flatMap((a) => (a.showAt > clock ? [a.showAt, a.foldAt] : [a.foldAt])));
+    const t = setTimeout(() => {
+      const at = Date.now();
+      setClock(at);
+      setArrivals((list) => list.filter((a) => a.foldAt > at + 30));
+    }, Math.max(0, due - now));
+    return () => clearTimeout(t);
+  }, [arrivals, clock]);
+  const pending = new Set(arrivals.map((a) => a.id));
+  const shown = groups.map((g) => withoutPending(g, pending)).filter((g): g is AggregatedActivityResponse => g !== null);
+  // The summary counts what has folded in, so it never runs ahead of the cards.
+  const digest = since ? summarize(shown, since) : null;
+
   const matches = (g: AggregatedActivityResponse) => filter === "all" || kindOf(g) === filter;
   // "Unread only" from the menu: hide what you've already opened.
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const visible = groups.filter((g) => matches(g) && (!unreadOnly || !g.is_read));
+  const visible = shown.filter((g) => matches(g) && (!unreadOnly || !g.is_read));
 
   // A page holds every kind, so under a filter it can add nothing you'd see
   // (no follows in it). Keep paging until something matching shows up.
@@ -228,6 +276,29 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
         </div>
       )}
 
+      {(filter === "all" || filter === "reaction") && (
+        <ul aria-live="polite" className={`px-5 ${arrivals.length ? "pt-3" : ""}`}>
+          <AnimatePresence initial={false}>
+            {[...arrivals].filter((a) => a.showAt <= clock).reverse().map((a) => (
+              <motion.li
+                key={a.id}
+                layout
+                initial={{ opacity: 0, y: -12, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                // Into the card below: down, smaller, gone.
+                exit={{ opacity: 0, y: 28, scale: 0.8, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                className="flex h-[52px] items-center gap-3 text-[15px] leading-5"
+              >
+                <Avatar name={a.name} image={a.image} size={40} />
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-medium">{a.name}</span> liked your photo. <span className="text-muted">now</span>
+                </span>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
       {cards.length > 0 && (
         <ul className="px-5 pt-4">
           {cards.map((g) => (
@@ -498,4 +569,21 @@ function byDay(groups: AggregatedActivityResponse[]): [string, AggregatedActivit
     sections.set(key, [...(sections.get(key) ?? []), g]);
   }
   return [...sections.entries()];
+}
+
+type Arrival = { id: string; group: string; name: string; image?: string; showAt: number; foldAt: number };
+
+/** The group as it was before the arrivals that haven't folded in yet (null if they're all it has). */
+function withoutPending(g: AggregatedActivityResponse, pending: Set<string>): AggregatedActivityResponse | null {
+  if (!g.activities.some((a) => pending.has(a.id))) return g;
+  const activities = g.activities.filter((a) => !pending.has(a.id));
+  if (activities.length === 0) return null;
+  const people = new Set(activities.map((a) => a.user.id));
+  const gone = new Set(g.activities.filter((a) => pending.has(a.id) && !people.has(a.user.id)).map((a) => a.user.id));
+  return {
+    ...g,
+    activities,
+    activity_count: g.activity_count - (g.activities.length - activities.length),
+    user_count: Math.max(people.size, g.user_count - gone.size),
+  };
 }

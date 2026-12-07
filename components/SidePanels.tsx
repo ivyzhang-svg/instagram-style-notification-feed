@@ -13,15 +13,16 @@ import { DemoActionList, useDemoActions } from "./TryItSheet";
 import { InspectPanel } from "./BehindTheScenes";
 
 export function SidePanels({ feeds }: { feeds: { posts: Feed; timeline: Feed; notifications: Feed } }) {
-  const { wide } = useDemo();
-  // `wide` is only true after the first client render, when the stage exists.
-  const left = wide ? document.getElementById("stage-left") : null;
+  const { wide, framed } = useDemo();
+  // Both are only true after the first client render, when the stage exists.
+  // The Demo controls go beside the phone whenever the phone frame shows;
+  // Behind the scenes needs room for a panel on each side.
+  const left = framed ? document.getElementById("stage-left") : null;
   const right = wide ? document.getElementById("stage-right") : null;
-  if (!left || !right) return null;
   return (
     <>
-      {createPortal(<DemoPanel />, left)}
-      {createPortal(<BehindPanel feeds={feeds} />, right)}
+      {left && createPortal(<DemoPanel />, left)}
+      {right && createPortal(<BehindPanel feeds={feeds} />, right)}
     </>
   );
 }

@@ -190,7 +190,7 @@ body {
 .stage-panel {
   display: none;
 }
-@media (min-width: 1180px) and (min-height: 760px) {
+@media (min-width: 1180px) and (min-height: 640px) {
   .stage-panel {
     display: block;
     position: fixed;
@@ -226,7 +226,7 @@ body {
   display: none;
 }
 
-@media (min-width: 768px) and (min-height: 760px) {
+@media (min-width: 768px) and (min-height: 640px) {
   html,
   body {
     height: 100%;
@@ -311,4 +311,26 @@ body {
    so the last row ends just above it, with a slim gap like Instagram. */
 .pb-nav {
   padding-bottom: calc(56px + max(20px, env(safe-area-inset-bottom)) + var(--nav-gap, 10px));
+}
+
+/* Desktop windows too narrow for a panel on each side (768 to 1179 px): the
+   Demo controls sit in a column beside the phone, so they're never inside it.
+   Behind the scenes stays in the phone (its pill) until the wider layout. */
+@media (min-width: 768px) and (max-width: 1179px) and (min-height: 640px) {
+  .app-stage {
+    gap: 40px;
+  }
+  .app-frame {
+    margin: 0 !important;
+    flex-shrink: 0;
+  }
+  .stage-left {
+    display: block;
+    order: 2;
+    width: 288px;
+    flex-shrink: 0;
+    max-height: min(844px, calc(100dvh - 96px));
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
 }
