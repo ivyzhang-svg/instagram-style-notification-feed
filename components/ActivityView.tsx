@@ -278,18 +278,27 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
       )}
 
       {(filter === "all" || filter === "reaction") && (
-        <ul aria-live="polite" className={`px-5 ${arrivals.length ? "pt-3" : ""}`}>
+        // The padding eases away with the last row, so nothing below jumps.
+        <motion.ul
+          aria-live="polite"
+          className="px-5"
+          initial={false}
+          animate={{ paddingTop: arrivals.length ? 12 : 0 }}
+          transition={{ type: "spring", stiffness: 420, damping: 40 }}
+        >
           <AnimatePresence initial={false}>
             {[...arrivals].filter((a) => a.showAt <= clock).reverse().map((a) => (
               <motion.li
                 key={a.id}
                 layout
-                initial={{ opacity: 0, y: -12, scale: 0.97 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
+                // Each row opens its own space and closes it as it goes, so the
+                // cards below glide instead of jumping.
+                initial={{ opacity: 0, y: -12, scale: 0.97, height: 0 }}
+                animate={{ opacity: 1, y: 0, scale: 1, height: 52 }}
                 // Into the card below: down, smaller, gone.
-                exit={{ opacity: 0, y: 28, scale: 0.8, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
+                exit={{ opacity: 0, y: 28, scale: 0.8, height: 0, transition: { duration: 0.32, ease: [0.4, 0, 1, 1], height: { duration: 0.36, ease: [0.65, 0, 0.35, 1] } } }}
                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                className="flex h-[52px] items-center gap-3 text-[15px] leading-5"
+                className="flex items-center gap-3 text-[15px] leading-5"
               >
                 <Avatar name={a.name} image={a.image} size={40} />
                 <span className="min-w-0 flex-1 truncate">
@@ -298,7 +307,7 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
               </motion.li>
             ))}
           </AnimatePresence>
-        </ul>
+        </motion.ul>
       )}
       {cards.length > 0 && (
         <ul className="px-5 pt-4">
