@@ -11,7 +11,7 @@
 // Everything comes from the aggregated group Stream sends: `activities`
 // (newest first), `activity_count`, `user_count`, and each activity's
 // `notification_context` (the post it's about, and the comment's text).
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { type AggregatedActivityResponse, useFeedsClient } from "@stream-io/feeds-react-sdk";
 import { distinctActors, kindOf } from "@/lib/notification-text";
@@ -23,7 +23,8 @@ import { Avatar } from "./Avatar";
 import { FadeImage } from "./FadeImage";
 import { FollowButton } from "./FollowButton";
 import { GroupData } from "./BehindTheScenes";
-import { RiArrowUpLine, RiChat3Fill, RiHeart3Fill, RiReplyFill, RiUserAddFill } from "@remixicon/react";
+import { RiArrowUpLine, RiChat3Fill, RiCheckLine, RiHeart3Fill, RiImageLine, RiNotificationOffLine, RiReplyFill, RiUserAddFill } from "@remixicon/react";
+import { toast } from "./Toast";
 import { askForReplyBack } from "@/lib/reply-back";
 
 type Group = AggregatedActivityResponse;
@@ -70,28 +71,147 @@ function UnreadDot({ unread }: { unread: boolean }) {
   );
 }
 
-/** Shared wrapper: arrival animation, and a soft wash on cards that arrive while you watch. */
+// What the long-press menu can do for the card it's on (set by NotificationCard).
+type CardActions = { onOpen?: () => void; onRead: () => void };
+const CardMenu = createContext<CardActions | null>(null);
+
+// The kinds a person can switch off, as the settings page names them.
+const PREF_OF = { reaction: ["likes", "like"], comment: ["comments", "comment"], reply: ["replies", "reply"], follow: ["follows", "follower"] } as const;
+
+/**
+ * Shared wrapper: arrival animation, a soft wash on cards that arrive while
+ * you watch, and the long-press menu: the card lifts, everything else blurs,
+ * and a menu offers what you can do with it.
+ */
 function Card({ group, fresh, inspect, children }: { group: Group; fresh: boolean; inspect: boolean; children: React.ReactNode }) {
+  const actions = useContext(CardMenu);
+  const [menu, setMenu] = useState(false);
+  const press = useRef<{ t: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const opened = useRef(false);
+  const li = useRef<HTMLLIElement>(null);
+  const cancel = () => {
+    if (press.current) clearTimeout(press.current.t);
+    press.current = null;
+  };
+  const open = () => {
+    cancel();
+    opened.current = true;
+    navigator.vibrate?.(10);
+    setMenu(true);
+    // Room for the menu under it.
+    setTimeout(() => li.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 60);
+  };
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menu]);
+
+  const kind = kindOf(group);
+  const pref = kind in PREF_OF ? PREF_OF[kind as keyof typeof PREF_OF] : null;
+  async function turnOff() {
+    setMenu(false);
+    if (!pref) return;
+    const res = await fetch("/api/preferences", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [pref[0]]: false }) }).catch(() => null);
+    toast(res?.ok ? `No more ${pref[1]} notifications. Turn them back on in Settings.` : "Couldn't change that. Try again.");
+  }
+  const items = actions
+    ? [
+        actions.onOpen && kind !== "follow" && { label: "View post", icon: <RiImageLine size={19} />, run: actions.onOpen },
+        !group.is_read && { label: "Mark as read", icon: <RiCheckLine size={19} />, run: actions.onRead },
+        pref && { label: `Turn off ${pref[1]} notifications`, icon: <RiNotificationOffLine size={19} />, run: turnOff },
+      ].filter((i): i is { label: string; icon: React.JSX.Element; run: () => void } => !!i)
+    : [];
+
   return (
-    <motion.li
-      layout
-      initial={fresh ? { opacity: 0, y: -14 } : false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 380, damping: 34 }}
-      className="relative pb-6"
-    >
-      {fresh && (
-        <motion.span
-          aria-hidden
-          initial={{ opacity: 1 }}
-          animate={{ opacity: 0 }}
-          transition={{ duration: 2.2, delay: 0.5, ease: "easeOut" }}
-          className="pointer-events-none absolute -inset-x-2 -top-2 bottom-3 rounded-[22px] bg-signal/[0.07]"
-        />
-      )}
-      <div className="relative">{children}</div>
-      {inspect && <div className="relative -ml-[56px] mt-3"><GroupData group={group} /></div>}
-    </motion.li>
+    <>
+      <AnimatePresence>
+        {menu && (
+          <motion.button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMenu(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-40 bg-paper/40 backdrop-blur-md"
+          />
+        )}
+      </AnimatePresence>
+      <motion.li
+        ref={li}
+        layout
+        initial={fresh ? { opacity: 0, y: -14 } : false}
+        animate={{ opacity: 1, y: 0, scale: menu ? 1.03 : 1 }}
+        transition={{ type: "spring", stiffness: 380, damping: 34 }}
+        // No text selection or iOS callout fighting the long-press.
+        className={`relative select-none pb-6 [-webkit-touch-callout:none] ${menu ? "z-50" : ""}`}
+        onPointerDown={(e) => {
+          opened.current = false;
+          if (!items.length || e.button !== 0 || (e.target as HTMLElement).closest("input,textarea")) return;
+          press.current = { t: setTimeout(open, 450), x: e.clientX, y: e.clientY };
+        }}
+        onPointerMove={(e) => press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8 && cancel()}
+        onPointerUp={cancel}
+        onPointerCancel={cancel}
+        // The tap that ends a long-press doesn't also open the card.
+        onClickCapture={(e) => {
+          if (!opened.current) return;
+          opened.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+        onContextMenu={(e) => {
+          if (!items.length) return;
+          e.preventDefault();
+          open();
+        }}
+      >
+        {fresh && (
+          <motion.span
+            aria-hidden
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 2.2, delay: 0.5, ease: "easeOut" }}
+            className="pointer-events-none absolute -inset-x-2 -top-2 bottom-3 rounded-[22px] bg-signal/[0.07]"
+          />
+        )}
+        <div className={`relative ${menu ? "pointer-events-none" : ""}`}>{children}</div>
+        {inspect && <div className="relative -ml-[56px] mt-3"><GroupData group={group} /></div>}
+        <AnimatePresence>
+          {menu && (
+            <motion.div
+              role="menu"
+              aria-label="Notification actions"
+              initial={{ opacity: 0, scale: 0.9, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.14 } }}
+              transition={{ type: "spring", stiffness: 520, damping: 34 }}
+              style={{ transformOrigin: "top right" }}
+              className="glass glass-panel absolute right-0 top-[calc(100%-12px)] z-10 w-[248px] overflow-hidden rounded-[18px] py-1"
+            >
+              {items.map((item, i) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenu(false);
+                    item.run();
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[15px] hover:bg-ink/[0.05] ${i > 0 ? "border-t border-line" : ""}`}
+                >
+                  {item.label}
+                  <span className="text-ink/70">{item.icon}</span>
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.li>
+    </>
   );
 }
 
@@ -104,10 +224,13 @@ export function NotificationCard(props: {
   onRead: () => void;
 }) {
   const kind = kindOf(props.group);
-  if (kind === "reaction") return <LikesCard {...props} />;
-  if (kind === "comment" || kind === "reply") return <CommentsCard {...props} />;
-  if (kind === "follow") return <FollowCard {...props} />;
-  return <QuietRow group={props.group} inspect={props.inspect} onOpen={props.onOpen} />;
+  const card =
+    kind === "reaction" ? <LikesCard {...props} />
+    : kind === "comment" || kind === "reply" ? <CommentsCard {...props} />
+    : kind === "follow" ? <FollowCard {...props} />
+    : null;
+  if (!card) return <QuietRow group={props.group} inspect={props.inspect} onOpen={props.onOpen} />;
+  return <CardMenu.Provider value={{ onOpen: props.onOpen, onRead: props.onRead }}>{card}</CardMenu.Provider>;
 }
 
 // ---- Likes ---------------------------------------------------------------
