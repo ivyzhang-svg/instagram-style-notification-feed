@@ -143,7 +143,8 @@ export async function POST(request: Request) {
           // notification feed (created in the background, a moment later).
           create_notification_activity: notify.likes,
         });
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        // Far enough apart that each notification lands on its own.
+        await new Promise((resolve) => setTimeout(resolve, 600));
       }
       return NextResponse.json({ message: `${likers.length} people liked your post${offNote(notify.likes)}` });
     }

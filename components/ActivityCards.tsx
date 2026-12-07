@@ -127,14 +127,27 @@ function LikesCard({ group, fresh, inspect, onOpen }: { group: Group; fresh: boo
           {target.image && <FadeImage src={target.image} alt="" className="h-full w-full object-cover" />}
           <span className={`glass-panel absolute bottom-3 left-3 flex items-center gap-2 rounded-full py-[3px] pl-[3px] ${rest > 0 ? "pr-2.5" : "pr-[3px]"}`}>
             <span className="flex">
-              {faces.map((f, i) => (
-                <Avatar key={f.id} name={f.name} image={f.image} size={28} ringColor="var(--color-panel)" className={i > 0 ? "-ml-2" : ""} />
-              ))}
+              {/* A new liker's face pops in at the front and pushes the others along. */}
+              <AnimatePresence initial={false} mode="popLayout">
+                {faces.map((f, i) => (
+                  <motion.span
+                    key={f.id}
+                    layout
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 520, damping: 30 }}
+                    className={`block rounded-full ${i > 0 ? "-ml-2" : ""}`}
+                  >
+                    <Avatar name={f.name} image={f.image} size={28} ringColor="var(--color-panel)" />
+                  </motion.span>
+                ))}
+              </AnimatePresence>
             </span>
             {rest > 0 && (
               <span className="text-[13px] font-medium">
+                {/* "+12", not "+12+": the leading + already says "and more". */}
                 +<AnimatedNumber value={rest} />
-                {group.user_count_truncated ? "+" : ""}
               </span>
             )}
           </span>

@@ -6,6 +6,7 @@
 //
 // The button is styled and labeled as a demo control (not glass like the app's
 // own UI), so it doesn't read as a feature of the app itself.
+import { toast } from "./Toast";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { startOver } from "@/lib/start-over";
@@ -28,7 +29,7 @@ const HINT_KEY = "still:try-it-hint-dismissed";
 type Sent = { text: string; error?: boolean; view?: DemoView };
 
 /** The demo actions' state: what's running, and the last result. */
-export function useDemoActions() {
+export function useDemoActions({ toastErrors = false } = {}) {
   const [busy, setBusy] = useState<string>();
   const [sent, setSent] = useState<Sent>();
 
@@ -43,8 +44,11 @@ export function useDemoActions() {
       });
       const data = await res.json();
       setSent(res.ok ? { text: data.message, view: data.view ?? "activity" } : { text: data.error, error: true });
+      // The phone's sheet is closed by now, so say what went wrong where it shows.
+      if (!res.ok && toastErrors) toast(data.error);
     } catch {
       setSent({ text: "Network error", error: true });
+      if (toastErrors) toast("Network error");
     } finally {
       setBusy(undefined);
     }
@@ -62,9 +66,12 @@ export function useDemoActions() {
 export function DemoActionList({
   demo,
   onSee,
+  onAction,
 }: {
   demo: ReturnType<typeof useDemoActions>;
   onSee?: (view: DemoView) => void;
+  /** Called as an action starts (the phone's sheet closes, so you see it arrive). */
+  onAction?: () => void;
 }) {
   const { busy, sent, simulate, reset } = demo;
   return (
@@ -74,7 +81,10 @@ export function DemoActionList({
           key={action}
           type="button"
           disabled={!!busy}
-          onClick={() => simulate(action)}
+          onClick={() => {
+            simulate(action);
+            onAction?.();
+          }}
           className="flex w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition-[background-color,transform] duration-150 hover:bg-ink/[0.05] active:scale-[0.98] disabled:opacity-50"
         >
           <span className="glass-active grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink">
@@ -163,7 +173,7 @@ export function DemoActionList({
 export function TryItButton({ current, onSee }: { current?: DemoView | string; onSee?: (view: DemoView) => void }) {
   const [open, setOpen] = useState(false);
   const [showHint, setShowHint] = useState(false);
-  const demo = useDemoActions();
+  const demo = useDemoActions({ toastErrors: true });
   const root = useRef<HTMLDivElement>(null);
 
   // First visit: point at the button once, until the visitor uses it.
@@ -252,6 +262,8 @@ export function TryItButton({ current, onSee }: { current?: DemoView | string; o
 
             <DemoActionList
               demo={demo}
+              // Out of the way, so the notification lands in plain view.
+              onAction={() => setOpen(false)}
               onSee={
                 onSee &&
                 ((view) => {
