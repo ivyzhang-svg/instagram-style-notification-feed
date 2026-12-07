@@ -80,7 +80,6 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
   // forward), and the summary stays live, so arrivals while it's open count too.
   const [since, setSince] = useState<Date | null>(null);
   if (since === null && last_seen_at) setSince(new Date(last_seen_at));
-  const digest = since ? summarize(groups, since) : null;
 
   // While the inbox is open, anything unseen (including notifications that
   // arrive while it's open) is marked as seen.
@@ -116,23 +115,32 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
       for (const a of [...g.activities].reverse()) {
         if (seenLikes.has(a.id) || new Date(a.created_at).getTime() < openedAt - 2000) continue;
         // Stream can deliver a few at once; they still drop in one by one.
-        const delay = next.length * 0.26;
-        next.push({ id: a.id, group: g.group, name: a.user.name ?? a.user.id, image: a.user.image, foldAt: foldAt + delay * 1000, delay });
+        const showAt = now + next.length * 260;
+        next.push({ id: a.id, group: g.group, name: a.user.name ?? a.user.id, image: a.user.image, showAt, foldAt: foldAt + (showAt - now) });
         foldAt += 420;
       }
     }
     setSeenLikes(new Set([...seenLikes, ...likeIds]));
     setArrivals([...arrivals, ...next]);
   }
-  // Fold each one in when its moment comes.
+  // Show each one, then fold it in, when its moment comes. A row only takes
+  // up space once it shows, so the staggered ones never leave a gap.
+  const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     if (arrivals.length === 0) return;
-    const wait = Math.max(0, Math.min(...arrivals.map((a) => a.foldAt)) - Date.now());
-    const t = setTimeout(() => setArrivals((list) => list.filter((a) => a.foldAt > Date.now() + 30)), wait);
+    const now = Date.now();
+    const due = Math.min(...arrivals.flatMap((a) => (a.showAt > clock ? [a.showAt, a.foldAt] : [a.foldAt])));
+    const t = setTimeout(() => {
+      const at = Date.now();
+      setClock(at);
+      setArrivals((list) => list.filter((a) => a.foldAt > at + 30));
+    }, Math.max(0, due - now));
     return () => clearTimeout(t);
-  }, [arrivals]);
+  }, [arrivals, clock]);
   const pending = new Set(arrivals.map((a) => a.id));
   const shown = groups.map((g) => withoutPending(g, pending)).filter((g): g is AggregatedActivityResponse => g !== null);
+  // The summary counts what has folded in, so it never runs ahead of the cards.
+  const digest = since ? summarize(shown, since) : null;
 
   const matches = (g: AggregatedActivityResponse) => filter === "all" || kindOf(g) === filter;
   // "Unread only" from the menu: hide what you've already opened.
@@ -271,7 +279,7 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
       {(filter === "all" || filter === "reaction") && (
         <ul aria-live="polite" className={`px-5 ${arrivals.length ? "pt-3" : ""}`}>
           <AnimatePresence initial={false}>
-            {[...arrivals].reverse().map((a) => (
+            {[...arrivals].filter((a) => a.showAt <= clock).reverse().map((a) => (
               <motion.li
                 key={a.id}
                 layout
@@ -279,7 +287,7 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 // Into the card below: down, smaller, gone.
                 exit={{ opacity: 0, y: 28, scale: 0.8, transition: { duration: 0.32, ease: [0.4, 0, 1, 1] } }}
-                transition={{ type: "spring", stiffness: 420, damping: 34, delay: a.delay }}
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 className="flex h-[52px] items-center gap-3 text-[15px] leading-5"
               >
                 <Avatar name={a.name} image={a.image} size={40} />
@@ -563,7 +571,7 @@ function byDay(groups: AggregatedActivityResponse[]): [string, AggregatedActivit
   return [...sections.entries()];
 }
 
-type Arrival = { id: string; group: string; name: string; image?: string; foldAt: number; delay: number };
+type Arrival = { id: string; group: string; name: string; image?: string; showAt: number; foldAt: number };
 
 /** The group as it was before the arrivals that haven't folded in yet (null if they're all it has). */
 function withoutPending(g: AggregatedActivityResponse, pending: Set<string>): AggregatedActivityResponse | null {
