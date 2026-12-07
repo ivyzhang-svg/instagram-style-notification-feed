@@ -123,7 +123,7 @@ export function LiveIsland({ feed }: { feed: Feed }) {
           key={banner.key}
           type="button"
           onClick={() => setView("activity")}
-          aria-label={`${banner.name}${banner.count > 1 ? ` and ${banner.count - 1} others` : ""} ${banner.action}. Open Activity`}
+          aria-label={`${banner.name}${banner.count > 1 ? ` and ${banner.count - 1} ${banner.count === 2 ? "other" : "others"}` : ""} ${banner.action}. Open Activity`}
           // The phone frame draws the island at the same place and size, so
           // opening from it and closing back into it is seamless.
           initial={reduce ? { ...open, opacity: 0 } : { ...closed, opacity: framed ? 1 : 0 }}
