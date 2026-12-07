@@ -11,9 +11,9 @@ A complete, working Next.js app that shows how to build an Instagram-style notif
 ![The demo app: a photo feed, the Activity inbox with grouped notifications, and a profile](docs/hero.jpg)
 
 <p align="center">
-  <img src="docs/notif-live-moments.webp" width="320" alt="On Home, the Dynamic Island opens into a banner: 'ana.luz and 4 others liked your video', then folds back as the bell gets a dot. In Activity, new likes drop in one by one as their own rows, then fold into the video's card as its faces and count catch up: 'Your video got 10 likes'.">
+  <img src="docs/notif-live-moments.webp" width="320" alt="On Home, a red bubble pops up over the bell: a heart and 2. Tapping the bell opens Activity, where new likes drop in one by one as their own rows, then fold into the video's card as its faces and count catch up: 'Your video got 5 likes'.">
 </p>
-<p align="center"><sub>Demo friends like a video. Stream pushes each notification live: it opens out of the island, and in the inbox each like folds into its group.</sub></p>
+<p align="center"><sub>Demo friends like a video. Stream pushes each notification live: a bubble over the bell counts them, and in the inbox each like folds into its group.</sub></p>
 
 Every visitor gets their own demo account. Use the **Demo** controls to have demo friends like, comment, follow and post, and watch it all arrive.
 

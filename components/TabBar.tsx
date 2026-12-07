@@ -2,6 +2,7 @@
 
 // The floating glass tab bar, plus the "Demo" button beside it.
 //
+// New notifications pop a red bubble over the bell (ActivityBubble).
 // The red dot on the bell comes from `unseen` from `useNotificationStatus(feed)`. Stream keeps
 // it current over WebSocket: a new notification bumps it, and opening the
 // Activity tab (in this tab or any other) marks everything seen and clears it.
@@ -16,6 +17,7 @@ import {
   RiNotification3Line,
 } from "@remixicon/react";
 import { Avatar } from "./Avatar";
+import { ActivityBubble } from "./ActivityBubble";
 import { TryItButton } from "./TryItSheet";
 import { useDemo } from "./DemoContext";
 import { useEffect, useState } from "react";
@@ -74,6 +76,7 @@ export function TabBar({
           icon={
             <span className="relative block">
               {view === "activity" ? <RiNotification3Fill size={24} /> : <RiNotification3Line size={24} />}
+              <ActivityBubble feed={notifications} view={view} />
               <AnimatePresence>
                 {unseen > 0 && (
                   // A small red dot on the bell. It pops, and sends out a soft
