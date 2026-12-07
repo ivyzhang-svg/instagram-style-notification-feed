@@ -36,6 +36,8 @@ export function useDemoActions({ toastErrors = false } = {}) {
   async function simulate(action: string) {
     setBusy(action);
     setSent(undefined);
+    // The island opens for what this sends (see LiveIsland).
+    window.dispatchEvent(new Event("demo:sent"));
     try {
       const res = await fetch("/api/simulate", {
         method: "POST",

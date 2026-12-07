@@ -6,8 +6,12 @@
 //
 // It watches the same notification feed the inbox does. Stream pushes each
 // new notification over WebSocket (`watch: true` in DemoApp), so the banner
-// opens the moment one lands. It stays quiet while Activity is open, since
-// the inbox shows the arrival itself.
+// opens the moment one lands, on every tab. On Activity it plays over the
+// inbox's own arrival rows, and tapping it just puts it away.
+//
+// It only opens for what you sent with the Demo button. A new visitor's
+// starter history is written moments before the page connects, and Stream
+// can deliver some of it a few seconds later; that's not news.
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type Feed, type AggregatedActivityResponse, useAggregatedActivities } from "@stream-io/feeds-react-sdk";
@@ -19,6 +23,8 @@ import { FadeImage } from "./FadeImage";
 /** The phone frame (and its drawn island) shows from here up; see .status-bar in globals.css. */
 const FRAME_QUERY = "(min-width: 768px) and (min-height: 640px)";
 const HOLD_MS = 2600;
+/** How long after a Demo action its notifications can still be landing (likes are spaced out). */
+const NEWS_MS = 20_000;
 
 type Banner = {
   key: number;
@@ -53,9 +59,32 @@ export function LiveIsland({ feed }: { feed: Feed }) {
   const showing = useRef<Banner | null>(null);
   const queue = useRef<Banner[]>([]);
   const known = useRef<Set<string> | null>(null);
+  // When the Demo button last sent something; arrivals count as news for a while after.
+  const sentAt = useRef(0);
+  useEffect(() => {
+    const onSent = () => (sentAt.current = Date.now());
+    window.addEventListener("demo:sent", onSent);
+    return () => window.removeEventListener("demo:sent", onSent);
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { framed, width } = useScreen();
   const reduce = useReducedMotion();
+
+  // Only refs and setBanner, so these are stable across renders.
+  const show = (b: Banner) => {
+    showing.current = b;
+    setBanner(b);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(next, HOLD_MS);
+  };
+  function next() {
+    clearTimeout(timer.current);
+    showing.current = null;
+    setBanner(null);
+    const b = queue.current.shift();
+    // A beat after the last one folds away, the next one opens.
+    if (b) timer.current = setTimeout(() => show(b), 520);
+  }
 
   useEffect(() => {
     if (is_loading) return;
@@ -66,9 +95,10 @@ export function LiveIsland({ feed }: { feed: Feed }) {
       return;
     }
     const seen = known.current;
+    const news = Date.now() - sentAt.current < NEWS_MS;
     const arrived: Banner[] = [];
     for (const g of groups) {
-      const fresh = g.activities.filter((a) => !seen.has(a.id));
+      const fresh = news ? g.activities.filter((a) => !seen.has(a.id)) : [];
       if (fresh.length === 0) continue;
       // Newest first within a group; the newest arrival names the banner.
       const a = fresh[0];
@@ -82,23 +112,8 @@ export function LiveIsland({ feed }: { feed: Feed }) {
       });
     }
     ids.forEach((id) => seen.add(id));
-    // On Activity the inbox shows arrivals itself; drop anything still waiting.
-    if (view === "activity") queue.current = [];
-    if (arrived.length === 0 || view === "activity") return;
+    if (arrived.length === 0) return;
 
-    const show = (b: Banner) => {
-      showing.current = b;
-      setBanner(b);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(next, HOLD_MS);
-    };
-    const next = () => {
-      showing.current = null;
-      setBanner(null);
-      const b = queue.current.shift();
-      // A beat after the last one folds away, the next one opens.
-      if (b) timer.current = setTimeout(() => show(b), 520);
-    };
     for (const b of arrived) {
       const now = showing.current;
       const last = queue.current.at(-1);
@@ -108,7 +123,8 @@ export function LiveIsland({ feed }: { feed: Feed }) {
       else if (now || queue.current.length) queue.current.push(b);
       else show(b);
     }
-  }, [groups, is_loading, view]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- show only touches refs and setBanner
+  }, [groups, is_loading]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -117,13 +133,18 @@ export function LiveIsland({ feed }: { feed: Feed }) {
   const open = { width: framed ? 364 : Math.min(380, width - 16), height: 72, borderRadius: 30 };
   return (
     <AnimatePresence>
-      {/* Opening Activity answers the banner. */}
-      {banner && view !== "activity" && (
+      {banner && (
         <motion.button
           key={banner.key}
           type="button"
-          onClick={() => setView("activity")}
-          aria-label={`${banner.name}${banner.count > 1 ? ` and ${banner.count - 1} ${banner.count === 2 ? "other" : "others"}` : ""} ${banner.action}. Open Activity`}
+          // Tapping answers the banner (and any waiting behind it): it folds
+          // away, and from another tab Activity opens.
+          onClick={() => {
+            queue.current = [];
+            next();
+            if (view !== "activity") setView("activity");
+          }}
+          aria-label={`${banner.name}${banner.count > 1 ? ` and ${banner.count - 1} ${banner.count === 2 ? "other" : "others"}` : ""} ${banner.action}${view === "activity" ? "" : ". Open Activity"}`}
           // The phone frame draws the island at the same place and size, so
           // opening from it and closing back into it is seamless.
           initial={reduce ? { ...open, opacity: 0 } : { ...closed, opacity: framed ? 1 : 0 }}

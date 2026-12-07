@@ -116,7 +116,8 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
         if (seenLikes.has(a.id) || new Date(a.created_at).getTime() < openedAt - 2000) continue;
         // Stream can deliver a few at once; they still drop in one by one.
         const showAt = now + next.length * 260;
-        next.push({ id: a.id, group: g.group, name: a.user.name ?? a.user.id, image: a.user.image, showAt, foldAt: foldAt + (showAt - now) });
+        const thing = a.notification_context?.target?.attachments?.[0]?.type === "video" ? "video" : "photo";
+        next.push({ id: a.id, group: g.group, name: a.user.name ?? a.user.id, image: a.user.image, thing, showAt, foldAt: foldAt + (showAt - now) });
         foldAt += 420;
       }
     }
@@ -292,7 +293,7 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
               >
                 <Avatar name={a.name} image={a.image} size={40} />
                 <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium">{a.name}</span> liked your photo. <span className="text-muted">now</span>
+                  <span className="font-medium">{a.name}</span> liked your {a.thing}. <span className="text-muted">now</span>
                 </span>
               </motion.li>
             ))}
@@ -571,7 +572,7 @@ function byDay(groups: AggregatedActivityResponse[]): [string, AggregatedActivit
   return [...sections.entries()];
 }
 
-type Arrival = { id: string; group: string; name: string; image?: string; showAt: number; foldAt: number };
+type Arrival = { id: string; group: string; name: string; image?: string; thing: "photo" | "video"; showAt: number; foldAt: number };
 
 /** The group as it was before the arrivals that haven't folded in yet (null if they're all it has). */
 function withoutPending(g: AggregatedActivityResponse, pending: Set<string>): AggregatedActivityResponse | null {
