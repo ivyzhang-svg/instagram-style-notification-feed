@@ -168,11 +168,20 @@ body {
 
 /* Sticky top bar: real glass. Translucent paper with a strong blur, so
    photos soften as they pass underneath, and a hairline of light at the
-   bottom edge instead of a drawn border. */
+   bottom edge instead of a drawn border. The glass is one sheet that also
+   runs up behind the phone's status bar, like iOS, so the two never show a
+   seam where a photo tints one and not the other. */
 .top-bar {
   position: sticky;
   top: 0;
   z-index: 20;
+}
+.top-bar::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--status-h, 0px)) 0 0;
+  z-index: -1;
+  pointer-events: none;
   background: var(--bar-bg);
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
   backdrop-filter: blur(24px) saturate(1.8);
@@ -213,8 +222,7 @@ body {
 @media (prefers-reduced-transparency: reduce) {
   .glass,
   .glass-panel,
-  .top-bar,
-  .status-bar {
+  .top-bar::before {
     background: var(--color-panel) !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -267,9 +275,7 @@ body {
     justify-content: space-between;
     padding: 4px 26px 0 48px;
     color: var(--color-ink);
-    background: var(--bar-bg);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
+    /* No glass of its own: it's drawn over the top bar's (see .top-bar). */
     pointer-events: none;
     font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
   }
