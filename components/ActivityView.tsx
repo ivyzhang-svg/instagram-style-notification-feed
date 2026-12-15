@@ -22,6 +22,7 @@ import { RiCheckDoubleLine, RiCheckLine, RiCodeSSlashLine, RiMore2Line, RiSettin
 import { kindOf } from "@/lib/notification-text";
 import { timeAgo } from "@/lib/ui";
 import { Avatar } from "./Avatar";
+import { SkeletonCards } from "./LoadingSkeleton";
 import { PostPage } from "./PostPage";
 import { PullToRefresh } from "./PullToRefresh";
 import { NotificationSettings } from "./NotificationSettings";
@@ -259,7 +260,7 @@ export function ActivityView({ feed, posts }: { feed: Feed; posts: Feed }) {
       ) : (
         <>
       {visible.length === 0 && (is_loading || loadingMore) && (
-        <p className="px-8 py-20 text-center text-sm text-muted">Looking…</p>
+        <SkeletonCards />
       )}
       {/* Empty only once there's nothing older to look through. */}
       {visible.length === 0 && !is_loading && !loadingMore && (unreadOnly || !has_next_page) && (
