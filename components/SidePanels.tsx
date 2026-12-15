@@ -9,6 +9,7 @@
 import { createPortal } from "react-dom";
 import { type Feed, useFeedActivities, useNotificationStatus } from "@stream-io/feeds-react-sdk";
 import { useDemo } from "./DemoContext";
+import { usePanelEdges } from "@/lib/panel-edges";
 import { DemoActionList, useDemoActions } from "./TryItSheet";
 import { InspectPanel } from "./BehindTheScenes";
 
@@ -19,6 +20,7 @@ export function SidePanels({ feeds }: { feeds: { posts: Feed; timeline: Feed; no
   // Behind the scenes needs room for a panel on each side.
   const left = framed ? document.getElementById("stage-left") : null;
   const right = wide ? document.getElementById("stage-right") : null;
+  usePanelEdges(left, right);
   return (
     <>
       {left && createPortal(<DemoPanel />, left)}
