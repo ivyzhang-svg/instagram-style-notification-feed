@@ -4,13 +4,15 @@
 // an httpOnly cookie. That way two people trying the live demo never see each
 // other's notifications.
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getStreamClient } from "./stream-server";
 import { ensureCrowd, seedAudience } from "./crowd";
 import { seedFriendComments, seedHistory } from "./history";
 import { DEMO_PERSONA, DEMO_POSTS, FAKE_USERS, FRIEND_HANDLES, FRIEND_POSTS, attachmentFor, castId } from "./demo-data";
 
 export const DEMO_COOKIE = "demo_user_id";
+/** Sent instead of the cookie when the demo is embedded (see lib/embed-session.ts). */
+export const DEMO_HEADER = "x-demo-session";
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // one week
 
 export type DemoUser = { id: string; name: string; displayName: string; image: string };
@@ -19,9 +21,14 @@ function newDemoUserId() {
   return "demo-" + crypto.randomUUID().replace(/-/g, "").slice(0, 12);
 }
 
+/** What the cookie (or, when embedded, the header) holds for a demo user. */
+export function sessionValue(id: string) {
+  return id;
+}
+
 /** Reads the visitor's demo user id from the cookie (or undefined). */
 export async function readDemoUserId(): Promise<string | undefined> {
-  const id = (await cookies()).get(DEMO_COOKIE)?.value;
+  const id = (await cookies()).get(DEMO_COOKIE)?.value ?? (await headers()).get(DEMO_HEADER) ?? undefined;
   // Only accept ids we could have issued ourselves.
   return id && /^demo-[a-z0-9]{12}$/.test(id) ? id : undefined;
 }
@@ -36,7 +43,7 @@ export async function getOrIssueDemoUserId(): Promise<{ id: string; isNew: boole
 /** Creates a new demo user id and stores it in the visitor's cookie. */
 export async function issueNewDemoUserId(): Promise<string> {
   const id = newDemoUserId();
-  (await cookies()).set(DEMO_COOKIE, id, {
+  (await cookies()).set(DEMO_COOKIE, sessionValue(id), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
