@@ -21,6 +21,7 @@ import {
 import { RiCheckDoubleLine, RiCheckLine, RiCodeSSlashLine, RiMore2Line, RiSettings3Line } from "@remixicon/react";
 import { kindOf } from "@/lib/notification-text";
 import { timeAgo } from "@/lib/ui";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { Avatar } from "./Avatar";
 import { SkeletonCards } from "./LoadingSkeleton";
 import { PostPage } from "./PostPage";
@@ -428,9 +429,10 @@ const names = (people: Person[]) =>
 function Summary({ digest: d }: { digest: Digest }) {
   const parts: React.ReactNode[] = [];
   if (d.likes > 0) {
+    // The count rolls with the card's "and N others", so the two never disagree mid-update.
     parts.push(
       d.likedPosts === 1 && d.topPost ? (
-        <>Your {d.topPost.thing} got <b className="font-medium">{d.likes} {d.likes === 1 ? "like" : "likes"}</b></>
+        <>Your {d.topPost.thing} got <b className="font-medium"><AnimatedNumber value={d.likes} /> {d.likes === 1 ? "like" : "likes"}</b></>
       ) : (
         <><b className="font-medium">{d.likes} likes</b> across {d.likedPosts} posts</>
       ),
