@@ -10,6 +10,7 @@
 //   with the format string you'd set on the `notification` feed group to get
 //   that grouping from Stream for real. (Changing the real format would change
 //   it for every visitor, so the demo previews it instead.)
+import { useEffect, useRef } from "react";
 import type { AggregatedActivityResponse, ActivityResponse } from "@stream-io/feeds-react-sdk";
 import { Avatar } from "./Avatar";
 import { useDemo } from "./DemoContext";
@@ -105,9 +106,32 @@ function Stat({ label, value, hint }: { label: string; value: number; hint: stri
 export function GroupData({ group }: { group: AggregatedActivityResponse }) {
   return (
     <code className="-mt-1 mb-2 ml-[56px] mr-6 block break-all font-mono text-[11px] leading-4 text-ink/60">
-      {short(group.group)} · count {group.activity_count} · users {group.user_count}
-      {group.user_count_truncated ? "+" : ""} · {group.is_seen ? "seen" : "unseen"} · {group.is_read ? "read" : "unread"}
+      {short(group.group)} · count <Live value={group.activity_count} /> · users{" "}
+      <Live value={`${group.user_count}${group.user_count_truncated ? "+" : ""}`} /> ·{" "}
+      <Live value={group.is_seen ? "seen" : "unseen"} /> · <Live value={group.is_read ? "read" : "unread"} />
     </code>
+  );
+}
+
+/**
+ * A value that flashes Stream blue when it changes, then settles back, so you
+ * can see which field Stream just updated. Nothing flashes on first render.
+ */
+function Live({ value }: { value: string | number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const prev = useRef(value);
+  useEffect(() => {
+    if (prev.current === value) return;
+    prev.current = value;
+    ref.current?.animate([{ offset: 0, color: "#005fff", backgroundColor: "rgba(0, 95, 255, 0.14)" }], {
+      duration: 900,
+      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+    });
+  }, [value]);
+  return (
+    <span ref={ref} className="-mx-0.5 rounded-[3px] px-0.5">
+      {value}
+    </span>
   );
 }
 
